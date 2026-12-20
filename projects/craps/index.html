@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Craps Simulator · Liam Ward</title>
+<meta name="description" content="A playable craps table built by Liam Ward. Originally written in Python with Pygame, ported to the browser.">
+<style>
+  :root { --gold: #c5a45e; --ink: #0b1220; --muted: #a0aab8; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #e8e8e8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #120c07 url("graphics/wood.png") center / 540px repeat;
+  }
+  header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
+  header a { color: var(--gold); text-decoration: none; font-weight: 600; }
+  header a:hover { text-decoration: underline; }
+  h1 { margin: 0; font-size: clamp(1.4rem, 3vw, 2rem); text-shadow: 0 2px 8px #000; }
+  .wrap { position: relative; margin-top: 16px; border: 3px solid var(--gold); border-radius: 14px;
+          overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.6); background: #000; }
+  canvas { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: pointer; }
+  .modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+           background: rgba(0,0,0,.88); }
+  .modal[hidden] { display: none; }
+  .card { background: #000; border: 3px solid var(--gold); border-radius: 12px; padding: 22px 28px;
+          text-align: center; width: min(400px, 86%); }
+  .card h2 { margin: 0 0 8px; color: var(--gold); font-size: 1.6rem; }
+  .card p { margin: 0 0 14px; }
+  .card input { width: 70%; font-size: 1.4rem; padding: 6px 10px; border-radius: 8px; border: none;
+                background: #172333; color: var(--gold); text-align: center; }
+  .card button { margin-top: 12px; padding: 8px 18px; font-size: 1rem; border-radius: 8px; cursor: pointer;
+                 background: var(--gold); color: #000; border: none; font-weight: 700; }
+  .card small { display: block; margin-top: 10px; color: var(--muted); }
+  .info { margin: 22px auto 40px; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .info section { background: rgba(10,14,22,.88); border: 1px solid rgba(197,164,94,.45); border-radius: 12px; padding: 16px 20px; }
+  .info h2 { margin: 0 0 8px; font-size: 1.1rem; color: var(--gold); }
+  .info ul { margin: 0; padding-left: 20px; line-height: 1.55; }
+  .info p { margin: 0 0 8px; line-height: 1.55; }
+  kbd { background: #222; border: 1px solid #555; border-radius: 4px; padding: 0 5px; font-size: .9em; }
+  footer { padding-bottom: 30px; color: var(--muted); font-size: .85rem; text-shadow: 0 1px 4px #000; }
+</style>
+</head>
+<body>
+<header>
+  <a href="../../#work">← Back to Liam Ward</a>
+  <h1>Craps Simulator</h1>
+</header>
+
+<main>
+  <div class="wrap" id="wrap">
+    <canvas id="game" width="1200" height="800" aria-label="Craps table game"></canvas>
+    <div class="modal" id="modal">
+      <form class="card" id="buyForm" autocomplete="off">
+        <h2 id="modalTitle">Welcome to Craps!</h2>
+        <p id="modalQ">How much are you buying in for?</p>
+        <input id="buyInput" inputmode="numeric" pattern="[0-9]*" placeholder="$1000" aria-label="Buy-in amount">
+        <br><button type="submit">Confirm</button>
+        <small>Play money only.</small>
+      </form>
+    </div>
+  </div>
+
+  <div class="info">
+    <section>
+      <h2>How to play</h2>
+      <ul>
+        <li>Buy in, then pick a chip ($5, $10, $25 or $100) in the bottom-left corner.</li>
+        <li>Click any spot on the table to bet. Click again to stack more chips.</li>
+        <li>Hold <kbd>Space</kbd> or the <b>ROLL</b> button to shake the dice. Let go to throw.</li>
+        <li>Once a point is set, <b>PASS ODDS</b> / <b>DON'T PASS ODDS</b> buttons appear behind your line bet.</li>
+        <li><b>RESET</b> returns your one-roll and place bets. Line, odds and Come bets stay on the table.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>About this project</h2>
+      <p>I built this craps table in Python with Pygame. It has a full betting layout, point tracking, true odds behind the line, place bets, hardways and the proposition bets, plus buy-in and rebuy screens.</p>
+      <p>This page runs the same game logic, ported to JavaScript so it plays in your browser. <a href="Craps.py" style="color:var(--gold)">View the original Python source</a>.</p>
+    </section>
+  </div>
+</main>
+<footer>© Liam Ward · For fun only. No real money involved.</footer>
+
+<script>
+(() => {
+  const W = 1200, H = 800;
+  const GOLD = "rgb(197,164,94)";
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  // Pygame's default font at size N is roughly 0.68*N px tall
+  const font = (n, bold = true) => `${bold ? "bold " : ""}${Math.round(n * 0.68)}px Arial, Helvetica, sans-serif`;
+
+  // ---------- assets ----------
+  const load = src => { const i = new Image(); i.src = src; return i; };
+  const background = load("graphics/craps-table.png");
+  const diceImages = [1,2,3,4,5,6].map(n => load(`graphics/dice/${n}.png`));
+  const rollImages = [1,2,3,4,5,6,7,8].map(n => load(`graphics/animation/roll${n}.png`));
+
+  // pygame named colors
+  const CHIP_COLORS = { red: "#ff0000", blue: "#0000ff", green: "#00ff00", black: "#000000" };
+
+  // Coordinates from the original 824x582 table image -> 1200x800 window
+  function scaledRect(x, y, w, h) {
+    const sx = 1200 / 824, sy = 800 / 582;
+    return { x: Math.round(x*sx), y: Math.round(y*sy), w: Math.round(w*sx), h: Math.round(h*sy) };
+  }
+  const inRect = (r, p) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+  const center = r => ({ x: r.x + Math.floor(r.w/2), y: r.y + Math.floor(r.h/2) });
+
+  class Chip {
+    constructor(x, y, radius, value, color) { Object.assign(this, { x, y, radius, value, color, selected: false }); }
+    draw() {
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+      ctx.fillStyle = CHIP_COLORS[this.color] || this.color; ctx.fill();
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.radius - 1.5, 0, Math.PI*2);
+      ctx.lineWidth = 3; ctx.strokeStyle = this.selected ? "yellow" : "white"; ctx.stroke();
+      ctx.font = font(20); ctx.fillStyle = this.selected ? "yellow" : "white";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(`$${this.value}`, this.x, this.y + 1);
+    }
+    isClicked(p) { return Math.hypot(p.x - this.x, p.y - this.y) <= this.radius; }
+  }
+
+  const area = (name, r) => ({ name, rect: r });
+
+  // ---------- game state (mirrors Craps_Game.__init__) ----------
+  const g = {
+    roll: 0, come: null, point: null, oldbankroll: 0, lastpayout: 0,
+    showBuyIn: true, showRebuy: false, bankroll: 0, selectedChip: null,
+    isRolling: false, rollFrames: 0, releaseRequested: false, animCounter: 0,
+    die1: 0, die2: 0, bets: new Map(), message: "Buy in to start."
+  };
+
+  const chips = [
+    new Chip(35, 770, 22, 5, "red"),
+    new Chip(90, 770, 22, 10, "blue"),
+    new Chip(145, 770, 22, 25, "green"),
+    new Chip(200, 770, 22, 100, "black"),
+  ];
+  const resetButton = { x: 35, y: 695, w: 165, h: 45 };
+  const rollButton  = { x: 900, y: 95, w: 220, h: 55 };
+
+  const betAreas = [
+    area("Pass Line",  scaledRect(270, 492, 200, 48)),
+    area("Pass Line",  scaledRect(140, 165, 43, 345)),
+    area("Don't Pass", scaledRect(280, 440, 190, 42)),
+    area("Don't Pass", scaledRect(190, 145, 50, 245)),
+    area("Come",  scaledRect(255, 245, 215, 45)),
+    area("Field", scaledRect(280, 350, 185, 75)),
+    area("4",  scaledRect(500, 165, 36, 69)),
+    area("5",  scaledRect(458, 165, 36, 69)),
+    area("6",  scaledRect(416, 165, 36, 69)),
+    area("8",  scaledRect(375, 165, 36, 69)),
+    area("9",  scaledRect(334, 165, 36, 69)),
+    area("10", scaledRect(294, 165, 36, 69)),
+    area("Seven",   scaledRect(499, 264, 213, 46)),
+    area("Hard 6",  scaledRect(499, 313, 104, 43)),
+    area("Hard 10", scaledRect(606, 313, 105, 43)),
+    area("Hard 8",  scaledRect(499, 360, 104, 43)),
+    area("Hard 4",  scaledRect(606, 360, 105, 43)),
+    area("2+2",     scaledRect(499, 408, 70, 41)),
+    area("Aces",    scaledRect(573, 408, 62, 41)),
+    area("Boxcars", scaledRect(639, 408, 72, 41)),
+    area("Ace Deuce", scaledRect(499, 453, 104, 43)),
+    area("Yo Eleven", scaledRect(606, 453, 105, 43)),
+    area("Craps",   scaledRect(499, 501, 213, 45)),
+  ];
+  const linePositions = {
+    "Pass Line":  scaledRect(270, 492, 200, 48),
+    "Don't Pass": scaledRect(280, 440, 190, 42),
+  };
+  const oddsAreas = [
+    area("Pass Line Odds",  scaledRect(310, 542, 120, 23)),
+    area("Don't Pass Odds", scaledRect(310, 484, 120, 23)),
+  ];
+  const requiredFor = name => name === "Pass Line Odds" ? "Pass Line" : "Don't Pass";
+
+  const total = name => g.bets.get(name).chips.reduce((s, c) => s + c.value, 0);
+  const money = v => Number(v.toFixed(2)).toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+  // ---------- betting ----------
+  function placeBet(a) {
+    const chip = g.selectedChip;
+    if (!chip) return;
+    if (g.bankroll < chip.value) { g.message = "Not enough money!"; return; }
+    if (!g.bets.has(a.name)) {
+      const pos = linePositions[a.name] ? center(linePositions[a.name]) : center(a.rect);
+      g.bets.set(a.name, { chips: [], position: pos });
+    }
+    g.bets.get(a.name).chips.push({ value: chip.value, color: chip.color });
+    g.bankroll -= chip.value;
+    g.message = `$${chip.value} on ${a.name}. Total: $${total(a.name)}`;
+  }
+
+  function resetBets() {
+    const unremovable = ["Pass Line", "Pass Line Odds", "Come", "Don't Pass", "Don't Pass Odds"];
+    for (const [key, bet] of [...g.bets]) {
+      if (unremovable.includes(key)) continue;
+      for (const c of bet.chips) g.bankroll += c.value;
+      g.bets.delete(key);
+    }
+    g.message = `Bets returned. Bankroll: $${money(g.bankroll)}`;
+  }
+
+  // ---------- rules (mirrors process_roll / check_bets / resolve_bets) ----------
+  function processRoll(d1, d2) {
+    const oldPoint = g.point;
+    checkBets(d1, d2);
+    if (oldPoint === null) {
+      if (![2, 3, 7, 11, 12].includes(g.roll)) g.point = g.roll;
+    } else if (g.roll === oldPoint || g.roll === 7) {
+      g.point = null;
+    }
+  }
+
+  function checkBets(d1, d2) {
+    const natural = [7, 11], craps = [2, 3, 12], notField = [5, 6, 7, 8];
+    const r = g.roll, p = g.point;
+    for (const key of [...g.bets.keys()]) {
+      if (!g.bets.has(key)) continue;
+      switch (key) {
+        case "Pass Line":
+          if (p === null) { if (natural.includes(r)) resolve(key, "Win"); else if (craps.includes(r)) resolve(key, "Loss"); }
+          else { if (r === p) resolve(key, "Win"); else if (r === 7) resolve(key, "Loss"); }
+          break;
+        case "Pass Line Odds":
+          if (r === p) resolve(key, "Win"); else if (r === 7) resolve(key, "Loss");
+          break;
+        case "Don't Pass":
+          if (p === null) {
+            if (natural.includes(r)) resolve(key, "Loss");
+            else if (r === 2 || r === 3) resolve(key, "Win");
+            else if (r === 12) resolve(key, "Push");
+          } else { if (r === 7) resolve(key, "Win"); else if (r === p) resolve(key, "Loss"); }
+          break;
+        case "Don't Pass Odds":
+          if (p !== null) { if (r === 7) resolve(key, "Win"); else if (r === p) resolve(key, "Loss"); }
+          break;
+        case "Come":
+          if (g.come === null) {
+            if (craps.includes(r)) { resolve(key, "Loss"); g.come = null; }
+            else if (natural.includes(r)) { resolve(key, "Win"); g.come = null; }
+            else g.come = r;
+          } else {
+            if (r === g.come) { resolve(key, "Win"); g.come = null; }
+            else if (r === 7) { resolve(key, "Loss"); g.come = null; }
+          }
+          break;
+        case "Field":
+          resolve(key, notField.includes(r) ? "Loss" : "Win"); break;
+        case "4": case "5": case "6": case "8": case "9": case "10":
+          if (r === Number(key)) resolve(key, "Win"); else if (r === 7) resolve(key, "Loss");
+          break;
+        case "Seven": resolve(key, r === 7 ? "Win" : "Loss"); break;
+        case "Hard 4": case "Hard 6": case "Hard 8": case "Hard 10": {
+          const n = Number(key.split(" ")[1]), face = n / 2 - 1; // 0-based die index
+          if (d1 === face && d2 === face) resolve(key, "Win");
+          else if (r === 7 || r === n) resolve(key, "Loss");
+          break;
+        }
+        case "Aces":    resolve(key, d1 === 0 && d2 === 0 ? "Win" : "Loss"); break;
+        case "2+2":     resolve(key, d1 === 1 && d2 === 1 ? "Win" : "Loss"); break;
+        case "Boxcars": resolve(key, d1 === 5 && d2 === 5 ? "Win" : "Loss"); break;
+        case "Ace Deuce": resolve(key, r === 3 ? "Win" : "Loss"); break;
+        case "Yo Eleven": resolve(key, r === 11 ? "Win" : "Loss"); break;
+        case "Craps":   resolve(key, craps.includes(r) ? "Win" : "Loss"); break;
+      }
+    }
+  }
+
+  // Amount returned on a win (stake included), same multipliers as the Python version
+  function winMultiplier(bet) {
+    const r = g.roll, p = g.point;
+    switch (bet) {
+      case "Pass Line": case "Don't Pass": case "Come": return 2;
+      case "Pass Line Odds":
+        return (r === 6 || r === 8) ? 11/5 : (r === 5 || r === 9) ? 15/6 : 3;
+      case "Don't Pass Odds":
+        return (p === 6 || p === 8) ? 11/6 : (p === 5 || p === 9) ? 5/3 : 3/2;
+      case "Field": return (r === 2 || r === 12) ? 3 : 2; // table says 2 and 12 pay double
+      case "4": case "10": return 14/5;
+      case "5": case "9":  return 12/5;
+      case "6": case "8":  return 13/6;
+      case "Hard 4": case "Hard 10": return 8;
+      case "Hard 6": case "Hard 8":  return 10;
+      case "Aces": case "2+2": case "Boxcars": return 31;
+      case "Ace Deuce": case "Yo Eleven": return 16;
+      case "Craps": return 8;
+      case "Seven": return 5;
+    }
+    return 0;
+  }
+
+  function resolve(bet, outcome) {
+    const t = total(bet);
+    if (outcome === "Win") g.bankroll += t * winMultiplier(bet);
+    else if (outcome === "Push") g.bankroll += t;
+    g.bets.delete(bet);
+  }
+
+  // ---------- rolling ----------
+  function startRoll() {
+    if (g.isRolling || g.showBuyIn || g.showRebuy) return;
+    g.isRolling = true; g.rollFrames = 0; g.releaseRequested = false; g.animCounter = 0;
+    g.die1 = Math.floor(Math.random() * 6);
+    g.die2 = Math.floor(Math.random() * 6);
+    g.roll = g.die1 + 1 + g.die2 + 1;
+  }
+  function releaseRoll() { if (g.isRolling) g.releaseRequested = true; }
+  function finishRoll() {
+    g.isRolling = false;
+    g.oldbankroll = g.bankroll;
+    const pointBefore = g.point;
+    processRoll(g.die1, g.die2);
+    g.lastpayout = g.bankroll - g.oldbankroll;
+    let msg = `Rolled ${g.roll} (${g.die1 + 1}-${g.die2 + 1})`;
+    if (pointBefore === null && g.point !== null) msg += `. Point is ${g.point}`;
+    else if (pointBefore !== null && g.point === null) msg += g.roll === 7 ? ". Seven out!" : ". Point made!";
+    g.message = msg;
+  }
+
+  // ---------- input ----------
+  function toCanvas(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  }
+
+  canvas.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const p = toCanvas(e);
+    if (inRect(rollButton, p)) { startRoll(); canvas.setPointerCapture(e.pointerId); return; }
+    if (g.isRolling) return;
+    if (inRect(resetButton, p)) { resetBets(); return; }
+    for (const c of chips) if (c.isClicked(p)) {
+      g.selectedChip = c; g.message = `Selected $${c.value} chip`; return;
+    }
+    if (!g.selectedChip) { if (!g.showBuyIn) g.message = "Pick a chip first."; return; }
+    for (const a of oddsAreas) {
+      if (g.bets.has(requiredFor(a.name)) && g.point !== null && inRect(a.rect, p)) { placeBet(a); return; }
+    }
+    for (const a of betAreas) if (inRect(a.rect, p)) { placeBet(a); return; }
+  });
+  canvas.addEventListener("pointerup", releaseRoll);
+  canvas.addEventListener("pointercancel", releaseRoll);
+  canvas.addEventListener("pointermove", e => {
+    const p = toCanvas(e);
+    const hot = inRect(rollButton, p) || inRect(resetButton, p) || chips.some(c => c.isClicked(p))
+      || betAreas.some(a => inRect(a.rect, p))
+      || oddsAreas.some(a => g.bets.has(requiredFor(a.name)) && g.point !== null && inRect(a.rect, p));
+    canvas.style.cursor = hot ? "pointer" : "default";
+  });
+
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space" && document.activeElement !== buyInput) {
+      e.preventDefault(); if (!e.repeat) startRoll();
+    }
+  });
+  window.addEventListener("keyup", e => { if (e.code === "Space") releaseRoll(); });
+
+  // Buy-in / rebuy modal
+  const modal = document.getElementById("modal");
+  const buyInput = document.getElementById("buyInput");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalQ = document.getElementById("modalQ");
+  buyInput.addEventListener("input", () => { buyInput.value = buyInput.value.replace(/\D/g, ""); });
+  document.getElementById("buyForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const amt = parseInt(buyInput.value, 10);
+    if (!amt) return;
+    if (g.showBuyIn) { g.bankroll = amt; g.showBuyIn = false; g.message = "Pick a chip and place your bets."; }
+    else if (g.showRebuy) { g.bankroll += amt; g.showRebuy = false; g.message = `Bought back in for $${money(amt)}.`; }
+    buyInput.value = ""; buyInput.blur();
+    modal.hidden = true;
+  });
+  function showModal(rebuy) {
+    modalTitle.textContent = rebuy ? "No More Money!" : "Welcome to Craps!";
+    modalQ.textContent = rebuy ? "How much are you buying back in for?" : "How much are you buying in for?";
+    modal.hidden = false;
+    setTimeout(() => buyInput.focus({ preventScroll: true }), 0);
+  }
+
+  // ---------- drawing ----------
+  function roundRect(r, fill, stroke, lw, rad) {
+    ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, rad);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function infoBox(text, anchor, x, y) {
+    ctx.font = font(40);
+    const w = ctx.measureText(text).width, h = 28;
+    let left = anchor === "midtop" ? x - w/2 : x - w;
+    const box = { x: left - 10, y: y - 7, w: w + 20, h: h + 15 };
+    roundRect(box, "black", null, 0, 8);
+    roundRect({ x: box.x + 1.5, y: box.y + 1.5, w: box.w - 3, h: box.h - 3 }, null, GOLD, 3, 12);
+    ctx.fillStyle = GOLD; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(text, left, y + 2);
+  }
+
+  function drawButton(r, label, fill, size) {
+    roundRect(r, fill, null, 0, 8);
+    roundRect({ x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, null, GOLD, 2, 8);
+    ctx.font = font(size); ctx.fillStyle = GOLD; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(label, r.x + r.w/2, r.y + r.h/2 + 1);
+  }
+
+  function drawOddsButton(a) {
+    roundRect(a.rect, "rgb(35,75,145)", null, 0, 5);
+    roundRect({ x: a.rect.x + 1, y: a.rect.y + 1, w: a.rect.w - 2, h: a.rect.h - 2 }, null, "white", 2, 5);
+    ctx.font = font(19); ctx.fillStyle = "white"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(a.name === "Pass Line Odds" ? "PASS ODDS" : "DON'T PASS ODDS", a.rect.x + a.rect.w/2, a.rect.y + a.rect.h/2 + 1);
+  }
+
+  function drawBets() {
+    for (const [, bet] of g.bets) {
+      const { x, y } = bet.position;
+      bet.chips.forEach((c, i) => new Chip(x, y - i * 6, 22, c.value, c.color).draw());
+      ctx.font = font(24); ctx.fillStyle = "yellow"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(`$${bet.chips.reduce((s, c) => s + c.value, 0)}`, x + 25, y + 15);
+    }
+  }
+
+  function frame() {
+    // Roll animation: shake at least ~0.5s, then throw once released
+    if (g.isRolling) {
+      g.rollFrames++;
+      if (g.rollFrames % 4 === 0) g.animCounter = (g.animCounter + 1) % 8;
+      if (g.releaseRequested && g.rollFrames >= 30) finishRoll();
+    }
+
+    ctx.drawImage(background, 0, 0, W, H);
+
+    for (const a of oddsAreas) if (g.bets.has(requiredFor(a.name)) && g.point !== null) drawOddsButton(a);
+
+    infoBox(`Bankroll: $${money(g.bankroll)}`, "midtop", 600, 75);
+    infoBox(`Point: ${g.point === null ? "OFF" : g.point}`, "midtop", 600, 25);
+    infoBox(`Last Payout: ${money(g.lastpayout)}`, "topright", 1170, 25);
+
+    drawButton(resetButton, "RESET", "darkred", 32);
+    drawButton(rollButton, g.isRolling ? "RELEASE TO THROW" : "ROLL (hold)", g.isRolling ? "#3a2b0c" : "#0d4a2a", g.isRolling ? 26 : 32);
+
+    for (const c of chips) { c.selected = c === g.selectedChip; c.draw(); }
+    drawBets();
+
+    if (g.isRolling) {
+      ctx.drawImage(rollImages[g.animCounter], 850, 200);
+      ctx.drawImage(rollImages[(g.animCounter + 3) % 8], 1050, 200);
+    } else {
+      ctx.drawImage(diceImages[g.die1], 850, 200);
+      ctx.drawImage(diceImages[g.die2], 1050, 200);
+    }
+
+    if (g.message) {
+      ctx.font = font(26, false); ctx.fillStyle = "white"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.shadowColor = "black"; ctx.shadowBlur = 4;
+      ctx.fillText(g.message, 250, 770);
+      ctx.shadowBlur = 0;
+    }
+
+    if (!g.showBuyIn && !g.showRebuy && g.bankroll < 5 && g.bets.size === 0 && !g.isRolling) {
+      g.showRebuy = true; showModal(true);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  showModal(false);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
