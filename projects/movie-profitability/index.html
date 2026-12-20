@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movie Profitability · Liam Ward</title>
+<meta name="description" content="MA376 capstone: logistic regression models in R that predict whether a movie turns a profit.">
+<script>try{var t=localStorage.getItem('site-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{color-scheme:dark;--bg:#0d1017;--card:#171c27;--card2:#202738;--text:#f6f4ef;--muted:#abb2c3;--border:#343d50;--accent:#b9a2ff;--accent2:#93e0cb;--bar:#9b84f0;--bar-neg:#6b7385}
+:root[data-theme=light]{color-scheme:light;--bg:#f5f3f0;--card:#fff;--card2:#ebe9f2;--text:#20212c;--muted:#5d6575;--border:#dbd9e2;--accent:#6b50b9;--accent2:#147f70;--bar:#6b50b9;--bar-neg:#9aa1ad}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--accent)}
+.wrap{width:min(900px,calc(100% - 40px));margin:auto}
+.top{border-bottom:1px solid var(--border);padding:22px 0}
+.top a{text-decoration:none;font-weight:700}
+.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:var(--accent2);margin-top:56px}
+h1{font-size:clamp(2.3rem,6vw,3.8rem);letter-spacing:-.06em;line-height:1.08;margin:12px 0 18px}
+h2{font-size:1.55rem;letter-spacing:-.03em;margin:52px 0 12px}
+.lead{font-size:1.15rem;color:var(--muted);max-width:720px}
+p{color:var(--muted)}
+p strong,li strong{color:var(--text)}
+.tags span{display:inline-block;margin:4px 6px 0 0;background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:.82rem;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+.stat b{display:block;font-size:2rem;letter-spacing:-.04em;color:var(--text)}
+.stat span{font-size:.86rem;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px 24px;margin-top:16px}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--border)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+td{font-variant-numeric:tabular-nums}
+tr.pick td{color:var(--text);font-weight:700}
+tr.pick td:first-child::after{content:"Final pick";margin-left:8px;font-size:.7rem;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--accent2);font-weight:700}
+.small{font-size:.84rem;color:var(--muted)}
+.chart{margin-top:8px}
+.row{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:12px;padding:7px 0;position:relative}
+.row .label{font-size:.9rem;color:var(--text)}
+.row .value{font-size:.86rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative;height:22px}
+.zero{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--muted);opacity:.6}
+.bar{position:absolute;top:3px;height:16px;background:var(--bar)}
+.bar.pos{border-radius:0 4px 4px 0}
+.bar.neg{background:var(--bar-neg);border-radius:4px 0 0 4px}
+.row:hover .bar{filter:brightness(1.15)}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:.82rem;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:260px;display:none}
+ul{color:var(--muted);padding-left:20px}
+li{margin:6px 0}
+.footer{border-top:1px solid var(--border);margin-top:64px;padding:26px 0 40px;color:var(--muted);font-size:.9rem}
+@media(max-width:640px){.stats{grid-template-columns:1fr}.row{grid-template-columns:110px 1fr 56px}th,td{padding:8px 4px;font-size:.82rem}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a href="../../#work">← Back to Liam Ward</a></div></header>
+<main class="wrap">
+  <div class="eyebrow">MA376 capstone · with Ronan</div>
+  <h1>Will this movie make money?</h1>
+  <p class="lead">We built logistic regression models in R to predict whether a film turns a profit, using only what an investor knows before release: budget, rating, genre, source material and creative type.</p>
+  <div class="tags"><span>R</span><span>tidymodels</span><span>Logistic regression</span><span>Cross-validation</span><span>Threshold tuning</span><span>Ablation study</span></div>
+
+  <div class="stats" aria-label="Final model test results">
+    <div class="stat"><b>74.3%</b><span>of movies the final model picked were actually profitable (test precision)</span></div>
+    <div class="stat"><b>53.2%</b><span>of the profitable movies it caught (test recall)</span></div>
+    <div class="stat"><b>65.4%</b><span>profitable if you pick at random. The model's picks beat that by about 9 points</span></div>
+  </div>
+
+  <h2>The question</h2>
+  <p>Picture an investor deciding which film pitches to back. Losing money on a flop costs more than passing on a hit, so we cared most about <strong>precision</strong>: when the model says "profit," it should be right. We still required it to catch at least half of the profitable movies, so it couldn't win by barely picking anything.</p>
+
+  <h2>How we built it</h2>
+  <ul>
+    <li><strong>Data:</strong> 3,178 films released from 1928 to 2025, with production budgets and worldwide gross. All dollar figures were adjusted for inflation with CPI, and a movie counts as profitable when its gross is higher than its budget.</li>
+    <li><strong>Predictors:</strong> budget, MPAA rating, source (book, original, remake…), genre and creative type. Some models also used the track record of each movie's director and distributor, meaning whether their earlier films had mostly made money.</li>
+    <li><strong>Two ways to split the data:</strong> a random, stratified 70/30 train/test split, and a split by release date that trains on older films and tests on newer ones.</li>
+    <li><strong>Threshold tuning:</strong> instead of the default 0.5 cutoff, we tested every possible cutoff in cross-validation. We kept the one with the best precision that still had at least 50% recall.</li>
+    <li><strong>Ablation:</strong> we removed one predictor at a time and refit the model to see how much each one mattered.</li>
+  </ul>
+
+  <h2>Comparing the models</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Model</th><th>Cutoff</th><th>Precision</th><th>Recall</th><th>F1</th><th>Accuracy</th></tr></thead>
+      <tbody>
+        <tr><td>Split by date, with history</td><td>0.699</td><td>77.4%</td><td>44.6%</td><td>56.6%</td><td>56.0%</td></tr>
+        <tr><td>Random split, with history</td><td>0.708</td><td>75.9%</td><td>51.9%</td><td>61.7%</td><td>57.8%</td></tr>
+        <tr class="pick"><td>Random split, no history</td><td>0.689</td><td>74.3%</td><td>53.2%</td><td>62.0%</td><td>57.3%</td></tr>
+      </tbody>
+    </table>
+    <p class="small" style="margin:12px 0 0">Held-out test set. Each cutoff was chosen in cross-validation, not on the test data.</p>
+  </div>
+
+  <h2>Why we picked the simplest model</h2>
+  <p>The model trained on older films had the highest test precision, but it caught only 45% of the profitable movies. That's below the 50% we required in cross-validation (62% there). Learning only from older films biased it toward a box office that no longer exists.</p>
+  <p>The random-split model with director and distributor history looked strong, but those history variables were calculated before the data was split. That means some test movies' own results leaked into the predictors. Taking history out cost only about one point of precision. In exchange we got a model with the <strong>best recall and F1</strong> that we could actually trust.</p>
+
+  <h2>What drives profitability</h2>
+  <p>This is how much the model's ROC AUC dropped when each predictor was removed, from the model that still included history. A longer bar means the predictor mattered more. A bar to the left of zero means the model did slightly <em>better</em> without that predictor.</p>
+  <div class="card">
+    <div class="chart" id="chart" role="img" aria-label="Bar chart of AUC lost when each predictor is removed"></div>
+    <div class="tip" id="tip"></div>
+    <p class="small" style="margin:14px 0 0">Likelihood-ratio tests (Holm-adjusted) agree: director history, rating, creative type, genre and distributor history are all significant at p &lt; 0.01. Source is not (p = 0.14).</p>
+  </div>
+  <p>A director's track record was the strongest single signal. Among the things known about the movie itself, rating, creative type and genre all mattered. Source material (book, original, remake…) did not help once the other predictors were in the model.</p>
+
+  <h2>Takeaways</h2>
+  <ul>
+    <li>Tuning the cutoff for precision turned a model with mediocre overall accuracy into a useful filter: about 3 in 4 of the movies it picks are profitable.</li>
+    <li>How you split the data matters as much as which model you fit. Leakage and time drift can both make a model look better or worse than it really is.</li>
+    <li>Simpler and honest beats impressive and leaky.</li>
+  </ul>
+  <p><a href="Capstone_four_models.R">Download the R script</a></p>
+</main>
+<footer class="wrap footer">© Liam Ward · MA376 capstone with Ronan</footer>
+
+<script>
+(() => {
+  const data = [
+    ["Director history", 0.0278, "2.2e-13"],
+    ["MPAA rating", 0.0170, "1.1e-5"],
+    ["Creative type", 0.0128, "6.8e-5"],
+    ["Genre", 0.0103, "0.00035"],
+    ["Distributor history", 0.0098, "0.0013"],
+    ["Source", -0.0078, "0.14"],
+  ];
+  const min = -0.01, max = 0.03, span = max - min;
+  const pct = v => (v - min) / span * 100;
+  const chart = document.getElementById("chart"), tip = document.getElementById("tip");
+  for (const [name, v, p] of data) {
+    const row = document.createElement("div");
+    row.className = "row"; row.tabIndex = 0;
+    const left = v >= 0 ? pct(0) : pct(v), width = Math.abs(pct(v) - pct(0));
+    row.innerHTML = `<span class="label">${name}</span><div class="track"><span class="zero" style="left:${pct(0)}%"></span><span class="bar ${v >= 0 ? "pos" : "neg"}" style="left:${left}%;width:${width}%"></span></div><span class="value">${v > 0 ? "+" : ""}${v.toFixed(3)}</span>`;
+    const show = e => {
+      tip.innerHTML = `<b>${name}</b><br>AUC ${v >= 0 ? "lost" : "gained"} when removed: ${Math.abs(v).toFixed(4)}<br>Adjusted p-value: ${p}`;
+      tip.style.display = "block";
+      const r = row.getBoundingClientRect(), c = chart.parentElement.getBoundingClientRect();
+      tip.style.left = Math.min(r.left - c.left + 160, c.width - 270) + "px";
+      tip.style.top = (r.bottom - c.top + 4) + "px";
+    };
+    row.addEventListener("mouseenter", show); row.addEventListener("focus", show);
+    row.addEventListener("mouseleave", () => tip.style.display = "none");
+    row.addEventListener("blur", () => tip.style.display = "none");
+    chart.appendChild(row);
+  }
+})();
+</script>
+</body>
+</html>
