@@ -3,147 +3,322 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Movie Profitability · Liam Ward</title>
-<meta name="description" content="MA376 capstone: logistic regression models in R that predict whether a movie turns a profit.">
+<title>Should We Fund This Film? · Liam Ward</title>
+<meta name="description" content="MA376 final project: predicting movie profitability from what an investor knows at the pitch.">
 <script>try{var t=localStorage.getItem('site-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{color-scheme:dark;--bg:#0d1017;--card:#171c27;--card2:#202738;--text:#f6f4ef;--muted:#abb2c3;--border:#343d50;--accent:#b9a2ff;--accent2:#93e0cb;--bar:#9b84f0;--bar-neg:#6b7385}
-:root[data-theme=light]{color-scheme:light;--bg:#f5f3f0;--card:#fff;--card2:#ebe9f2;--text:#20212c;--muted:#5d6575;--border:#dbd9e2;--accent:#6b50b9;--accent2:#147f70;--bar:#6b50b9;--bar-neg:#9aa1ad}
+:root{color-scheme:dark;--bg:#0d1017;--card:#171c27;--card2:#202738;--text:#f6f4ef;--muted:#abb2c3;--border:#343d50;--accent:#b9a2ff;--accent2:#93e0cb;--up:#5fc7a8;--down:#f08a7e;--na:#6b7385}
+:root[data-theme=light]{color-scheme:light;--bg:#f5f3f0;--card:#fff;--card2:#ebe9f2;--text:#20212c;--muted:#5d6575;--border:#dbd9e2;--accent:#6b50b9;--accent2:#147f70;--up:#1f8a6c;--down:#c4473a;--na:#9aa1ad}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--accent)}
-.wrap{width:min(900px,calc(100% - 40px));margin:auto}
+.wrap{width:min(940px,calc(100% - 40px));margin:auto}
 .top{border-bottom:1px solid var(--border);padding:22px 0}
+.top .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .top a{text-decoration:none;font-weight:700}
-.eyebrow{font-size:.78rem;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:var(--accent2);margin-top:56px}
-h1{font-size:clamp(2.3rem,6vw,3.8rem);letter-spacing:-.06em;line-height:1.08;margin:12px 0 18px}
-h2{font-size:1.55rem;letter-spacing:-.03em;margin:52px 0 12px}
-.lead{font-size:1.15rem;color:var(--muted);max-width:720px}
+.eyebrow{font-size:.76rem;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:var(--accent2)}
+.hero{padding:56px 0 10px}
+h1{font-size:clamp(2.4rem,6.5vw,4rem);letter-spacing:-.06em;line-height:1.05;margin:12px 0 16px}
+h2{font-size:clamp(1.45rem,3vw,1.9rem);letter-spacing:-.035em;line-height:1.2;margin:8px 0 14px}
+section{padding:46px 0 8px;border-top:1px solid var(--border);margin-top:46px}
+.lead{font-size:1.15rem;color:var(--muted);max-width:740px}
 p{color:var(--muted)}
-p strong,li strong{color:var(--text)}
-.tags span{display:inline-block;margin:4px 6px 0 0;background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font-size:.82rem;color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
-.stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
-.stat b{display:block;font-size:2rem;letter-spacing:-.04em;color:var(--text)}
-.stat span{font-size:.86rem;color:var(--muted)}
+p strong,li strong,td strong{color:var(--text)}
+.btn{display:inline-flex;gap:8px;align-items:center;padding:10px 18px;border-radius:12px;font-weight:750;text-decoration:none;border:1px solid var(--border);background:var(--card);color:var(--text);margin:6px 8px 0 0}
+.btn.primary{background:var(--accent);border-color:transparent;color:#16121e}
 .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px 24px;margin-top:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+.stat b{display:block;font-size:2rem;letter-spacing:-.04em;color:var(--text);line-height:1.2}
+.stat span{font-size:.86rem;color:var(--muted)}
+.big{font-size:clamp(3rem,9vw,5rem);font-weight:850;letter-spacing:-.06em;color:var(--down);line-height:1}
+.small{font-size:.84rem;color:var(--muted)}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:14px;position:relative}
+.timeline div{border-top:3px solid var(--border);padding-top:10px;font-size:.9rem;color:var(--muted)}
+.timeline div b{display:block;color:var(--text)}
+.timeline .us{border-color:var(--accent)}.timeline .them{border-color:var(--accent2)}
+.pill{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.pill.no{background:rgba(240,138,126,.15);color:var(--down)}
+.pill.yes{background:rgba(95,199,168,.15);color:var(--up)}
+.models{display:grid;grid-template-columns:120px 1fr 1fr;gap:12px;align-items:stretch}
+.models .hd{font-size:.76rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800;align-self:end}
+.models .rh{font-weight:750;font-size:.9rem;align-self:center}
+.models .cell{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;font-size:.88rem;color:var(--muted)}
+.models .cell b{display:block;color:var(--text);margin-bottom:4px}
+.models .cell.pick{border-color:var(--up);box-shadow:0 0 0 1px var(--up) inset}
+.cm{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;max-width:520px}
+.cm .h{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;display:flex;align-items:end}
+.cm .r{font-weight:700;font-size:.9rem;display:flex;align-items:center}
+.cm .c{border-radius:12px;padding:14px;text-align:center;border:1px solid var(--border)}
+.cm .c b{display:block;font-size:1.7rem;letter-spacing:-.03em}
+.cm .c span{font-size:.8rem;color:var(--muted)}
+.cm .good{background:rgba(95,199,168,.12)}.cm .bad{background:rgba(240,138,126,.12)}
 table{width:100%;border-collapse:collapse;font-size:.93rem}
 th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--border)}
 th:first-child,td:first-child{text-align:left}
-th{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+th{font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
 td{font-variant-numeric:tabular-nums}
-tr.pick td{color:var(--text);font-weight:700}
-tr.pick td:first-child::after{content:"Final pick";margin-left:8px;font-size:.7rem;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--accent2);font-weight:700}
-.small{font-size:.84rem;color:var(--muted)}
-.chart{margin-top:8px}
-.row{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:12px;padding:7px 0;position:relative}
-.row .label{font-size:.9rem;color:var(--text)}
-.row .value{font-size:.86rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
-.track{position:relative;height:22px}
-.zero{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--muted);opacity:.6}
-.bar{position:absolute;top:3px;height:16px;background:var(--bar)}
-.bar.pos{border-radius:0 4px 4px 0}
-.bar.neg{background:var(--bar-neg);border-radius:4px 0 0 4px}
-.row:hover .bar{filter:brightness(1.15)}
-.tip{position:absolute;z-index:5;pointer-events:none;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:.82rem;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:260px;display:none}
-ul{color:var(--muted);padding-left:20px}
-li{margin:6px 0}
+.bars{display:grid;gap:10px;margin-top:6px}
+.barrow .lbl{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:4px}
+.barrow .lbl span{color:var(--muted)}
+.track{height:16px;background:var(--card2);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:0 4px 4px 0}
+.or{margin-top:6px}
+.or-row{display:grid;grid-template-columns:230px 1fr 56px;gap:12px;align-items:center;padding:5px 0;position:relative;outline:none}
+.or-row .name{font-size:.88rem;color:var(--text)}
+.or-row .name small{color:var(--muted)}
+.or-row .val{text-align:right;font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.or-track{position:relative;height:20px}
+.or-axis{position:absolute;top:-6px;bottom:-6px;width:1px;background:var(--muted);opacity:.7}
+.or-bar{position:absolute;top:3px;height:14px}
+.or-bar.up{background:var(--up);border-radius:0 4px 4px 0}
+.or-bar.down{background:var(--down);border-radius:4px 0 0 4px}
+.or-bar.na{background:var(--na)}
+.or-row:hover .or-bar,.or-row:focus .or-bar{filter:brightness(1.15)}
+.ticks{display:grid;grid-template-columns:230px 1fr 56px;gap:12px;font-size:.75rem;color:var(--muted)}
+.ticks .t{position:relative;height:16px}
+.ticks .t span{position:absolute;transform:translateX(-50%)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:8px 11px;font-size:.82rem;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.3);display:none;white-space:nowrap}
+.money{font-size:clamp(2.6rem,8vw,4.2rem);font-weight:850;letter-spacing:-.05em;color:var(--up);line-height:1}
+ol,ul{color:var(--muted);padding-left:22px}
+li{margin:7px 0}
 .footer{border-top:1px solid var(--border);margin-top:64px;padding:26px 0 40px;color:var(--muted);font-size:.9rem}
-@media(max-width:640px){.stats{grid-template-columns:1fr}.row{grid-template-columns:110px 1fr 56px}th,td{padding:8px 4px;font-size:.82rem}}
+@media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr}.timeline{grid-template-columns:1fr 1fr;row-gap:14px}.models{grid-template-columns:1fr}.models .hd,.models .rh{display:none}.or-row,.ticks{grid-template-columns:130px 1fr 44px}.or-row .name{font-size:.78rem}th,td{padding:8px 4px;font-size:.82rem}}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><a href="../../#work">← Back to Liam Ward</a></div></header>
+<header class="top"><div class="wrap"><a href="../../#work">← Back to Liam Ward</a><a href="slides.html">View the slides ↗</a></div></header>
 <main class="wrap">
-  <div class="eyebrow">MA376 capstone · with Ronan</div>
-  <h1>Will this movie make money?</h1>
-  <p class="lead">We built logistic regression models in R to predict whether a film turns a profit, using only what an investor knows before release: budget, rating, genre, source material and creative type.</p>
-  <div class="tags"><span>R</span><span>tidymodels</span><span>Logistic regression</span><span>Cross-validation</span><span>Threshold tuning</span><span>Ablation study</span></div>
 
-  <div class="stats" aria-label="Final model test results">
-    <div class="stat"><b>74.3%</b><span>of movies the final model picked were actually profitable (test precision)</span></div>
-    <div class="stat"><b>53.2%</b><span>of the profitable movies it caught (test recall)</span></div>
-    <div class="stat"><b>65.4%</b><span>profitable if you pick at random. The model's picks beat that by about 9 points</span></div>
+<div class="hero">
+  <div class="eyebrow">MA376 final project · Ronan &amp; Liam · December 2026</div>
+  <h1>Should we fund this film?</h1>
+  <p class="lead">Predicting movie profitability from what an investor knows before release, at the moment a film is pitched.</p>
+  <a class="btn primary" href="slides.html">View the full presentation ↗</a>
+  <a class="btn" href="Capstone_four_models.R">Download the R code</a>
+</div>
+
+<section>
+  <div class="eyebrow">The problem</div>
+  <div class="grid2" style="align-items:center">
+    <div>
+      <div class="big">1 in 3</div>
+      <p>films in our data <strong>lost money</strong>: their worldwide gross never covered their production budget.</p>
+    </div>
+    <div class="card" style="margin:0">
+      <div class="eyebrow" style="color:var(--accent)">Research question</div>
+      <h2 style="margin:8px 0 0">Can traits known at the pitch tell an investor which films will turn a profit?</h2>
+    </div>
   </div>
+  <p style="margin-top:22px">Earlier research (Lash &amp; Zhao, 2016) predicts profit after the cast and release date are set. We wanted something an investor could use <strong>earlier</strong>, back when the film is still just a pitch.</p>
+  <div class="timeline" aria-label="When each model predicts">
+    <div class="us"><b>Pitch</b>Our model predicts here</div>
+    <div><b>Greenlight</b></div>
+    <div class="them"><b>Cast &amp; date set</b>Lash &amp; Zhao predict here</div>
+    <div><b>Release</b></div>
+  </div>
+</section>
 
-  <h2>The question</h2>
-  <p>Picture an investor deciding which film pitches to back. Losing money on a flop costs more than passing on a hit, so we cared most about <strong>precision</strong>: when the model says "profit," it should be right. We still required it to catch at least half of the profitable movies, so it couldn't win by barely picking anything.</p>
+<section>
+  <div class="eyebrow">Data</div>
+  <h2>3,178 films, five traits known before release</h2>
+  <p>Films released from 1928 to 2025, with budgets and grosses adjusted to 2025 dollars (CPI-U). A film <strong>profits</strong> when its worldwide gross is higher than its production budget.</p>
+  <div class="grid3">
+    <div class="stat"><b>2,080</b><span>films profited (65%)</span></div>
+    <div class="stat"><b>1,098</b><span>films lost money (35%)</span></div>
+    <div class="stat"><b>5</b><span>predictors: MPAA rating, source material, genre, creative type, budget</span></div>
+  </div>
+</section>
 
-  <h2>How we built it</h2>
-  <ul>
-    <li><strong>Data:</strong> 3,178 films released from 1928 to 2025, with production budgets and worldwide gross. All dollar figures were adjusted for inflation with CPI, and a movie counts as profitable when its gross is higher than its budget.</li>
-    <li><strong>Predictors:</strong> budget, MPAA rating, source (book, original, remake…), genre and creative type. Some models also used the track record of each movie's director and distributor, meaning whether their earlier films had mostly made money.</li>
-    <li><strong>Two ways to split the data:</strong> a random, stratified 70/30 train/test split, and a split by release date that trains on older films and tests on newer ones.</li>
-    <li><strong>Threshold tuning:</strong> instead of the default 0.5 cutoff, we tested every possible cutoff in cross-validation. We kept the one with the best precision that still had at least 50% recall.</li>
-    <li><strong>Ablation:</strong> we removed one predictor at a time and refit the model to see how much each one mattered.</li>
-  </ul>
+<section>
+  <div class="eyebrow">Method</div>
+  <h2>Logistic regression turns film traits into a probability of profit</h2>
+  <ol>
+    <li><strong>Film traits:</strong> rating, source, genre, creative type and budget, with each category compared to its most common level.</li>
+    <li><strong>Weighted sum:</strong> log-odds = β₀ + β₁x₁ + … + βₖxₖ</li>
+    <li><strong>Probability:</strong> p = 1 / (1 + e<sup>−log-odds</sup>), which always falls between 0 and 1.</li>
+    <li><strong>Decision:</strong> fund the film if p is at or above a chosen threshold.</li>
+  </ol>
+  <p>We used a stratified 70/30 split: <strong>2,224 training films and 954 test films</strong>. Five-fold cross-validation on the training films picked the threshold, and we touched the test set only once, at the end. Every result below is on films the model never saw.</p>
+</section>
 
-  <h2>Comparing the models</h2>
-  <div class="card">
+<section>
+  <div class="eyebrow">Model selection</div>
+  <h2>Only one of four models was both leak-free and stable</h2>
+  <div class="models">
+    <div></div><div class="hd">Random split</div><div class="hd">Chronological split</div>
+    <div class="rh">With director &amp; distributor track records</div>
+    <div class="cell"><span class="pill no">Ruled out</span><b>Data leakage</b>Track records were built using the outcomes of test films, so the model partly saw the answers.</div>
+    <div class="cell"><span class="pill no">Ruled out</span><b>Didn't hold up on new films</b>Recall fell from 51% in cross-validation to 29% on the test films.</div>
+    <div class="rh">Without track records</div>
+    <div class="cell pick"><span class="pill yes">Selected</span><b>Leak-free and stable</b>From cross-validation to test, precision went 73.0% → 74.3% and recall went 50.5% → 53.2%.</div>
+    <div class="cell"><span class="pill no">Ruled out</span><b>Biased toward older films</b>It learns only from older releases, so it misses how today's audiences and market behave.</div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Threshold</div>
+  <h2>Fund a film only if it's at least 69% likely to profit</h2>
+  <p>A higher threshold means a better hit rate on the films you fund, but you miss more winners. Our rule: pick the threshold with the <strong>highest precision in cross-validation</strong> that still funds <strong>at least half</strong> of the profitable films. That landed at <strong>0.689</strong>, with 73.0% cross-validated precision and 50.5% recall.</p>
+  <div class="grid2">
+    <div class="card"><b>Precision</b><p style="margin:4px 0 0">Of the films we fund, the share that profit. This is the investor's hit rate.</p></div>
+    <div class="card"><b>Recall</b><p style="margin:4px 0 0">Of all the profitable films, the share we fund. Higher thresholds miss more winners.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Test performance</div>
+  <h2>On unseen films, 3 in 4 funded films profited</h2>
+  <div class="grid2" style="align-items:start">
+    <div class="card">
+      <div class="cm" role="table" aria-label="Confusion matrix on 954 test films">
+        <div></div><div class="h">Actually profited</div><div class="h">Actually lost</div>
+        <div class="r">Model funds</div>
+        <div class="c good"><b>332</b><span>hits</span></div>
+        <div class="c bad"><b>115</b><span>funded flops</span></div>
+        <div class="r">Model passes</div>
+        <div class="c bad"><b>292</b><span>missed hits</span></div>
+        <div class="c good"><b>215</b><span>flops avoided</span></div>
+      </div>
+      <p class="small" style="margin:12px 0 0">954 held-out test films, threshold 0.689</p>
+    </div>
+    <div style="display:grid;gap:12px">
+      <div class="stat"><b>74.3%</b><span><strong>Precision:</strong> share of funded films that profited. Cross-validation: 73.0%. Funding everything: 65.4%.</span></div>
+      <div class="stat"><b>53.2%</b><span><strong>Recall:</strong> share of profitable films that got funded. Cross-validation: 50.5%.</span></div>
+      <div class="stat"><b>65.2%</b><span><strong>Specificity:</strong> share of losing films that got passed on.</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Practical value</div>
+  <h2>Funding the model's picks cuts the loss rate by a quarter</h2>
+  <p>The model funds <strong>447 of the 954</strong> test films (46.9%). Compare that with 447 films picked at random:</p>
+  <div class="card bars" aria-label="Share of funded films that lose money">
+    <div class="barrow"><div class="lbl"><b>447 random picks</b><span>155 lose · 34.6%</span></div><div class="track"><div class="fill" style="width:34.6%;background:var(--na)"></div></div></div>
+    <div class="barrow"><div class="lbl"><b>The model's 447 picks</b><span>115 lose · 25.7%</span></div><div class="track"><div class="fill" style="width:25.7%;background:var(--up)"></div></div></div>
+    <p class="small" style="margin:4px 0 0">Share of funded films that lose money. That's about 40 films moved from a loss to a profit.</p>
+  </div>
+  <div class="grid3" style="margin-top:14px">
+    <div class="stat"><b>1.14×</b><span>precision lift: 74.3% of picks profit vs. 65.4% at random</span></div>
+    <div class="stat"><b>25.6%</b><span>fewer losses among funded films (34.6% → 25.7%)</span></div>
+    <div class="stat"><b>+4.2</b><span>more profitable films per 100 pitches screened</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">Predictor contribution</div>
+  <h2>Genre, creative type and rating carry the model</h2>
+  <p>We removed each predictor, then refit and re-tuned the threshold on the same split.</p>
+  <div class="card" style="overflow-x:auto">
     <table>
-      <thead><tr><th>Model</th><th>Cutoff</th><th>Precision</th><th>Recall</th><th>F1</th><th>Accuracy</th></tr></thead>
+      <thead><tr><th>Predictor removed</th><th>Test precision lost</th><th>AUC lost</th><th>LRT p (Holm)</th></tr></thead>
       <tbody>
-        <tr><td>Split by date, with history</td><td>0.699</td><td>77.4%</td><td>44.6%</td><td>56.6%</td><td>56.0%</td></tr>
-        <tr><td>Random split, with history</td><td>0.708</td><td>75.9%</td><td>51.9%</td><td>61.7%</td><td>57.8%</td></tr>
-        <tr class="pick"><td>Random split, no history</td><td>0.689</td><td>74.3%</td><td>53.2%</td><td>62.0%</td><td>57.3%</td></tr>
+        <tr><td><strong>Major genre</strong></td><td>+3.1 pp</td><td>+0.013</td><td>0.001</td></tr>
+        <tr><td><strong>Creative type</strong></td><td>+2.2 pp</td><td>+0.023</td><td>&lt; 0.001</td></tr>
+        <tr><td><strong>MPAA rating</strong></td><td>+1.7 pp</td><td>+0.022</td><td>&lt; 0.001</td></tr>
+        <tr><td>Source material</td><td>0.0 pp</td><td>−0.008</td><td>0.40</td></tr>
+        <tr><td>Budget</td><td>−0.1 pp</td><td>+0.010</td><td>0.054</td></tr>
       </tbody>
     </table>
-    <p class="small" style="margin:12px 0 0">Held-out test set. Each cutoff was chosen in cross-validation, not on the test data.</p>
   </div>
+  <p>Source material adds nothing. Budget barely changes precision and is borderline in the likelihood-ratio test.</p>
+</section>
 
-  <h2>Why we picked the simplest model</h2>
-  <p>The model trained on older films had the highest test precision, but it caught only 45% of the profitable movies. That's below the 50% we required in cross-validation (62% there). Learning only from older films biased it toward a box office that no longer exists.</p>
-  <p>The random-split model with director and distributor history looked strong, but those history variables were calculated before the data was split. That means some test movies' own results leaked into the predictors. Taking history out cost only about one point of precision. In exchange we got a model with the <strong>best recall and F1</strong> that we could actually trust.</p>
-
-  <h2>What drives profitability</h2>
-  <p>This is how much the model's ROC AUC dropped when each predictor was removed, from the model that still included history. A longer bar means the predictor mattered more. A bar to the left of zero means the model did slightly <em>better</em> without that predictor.</p>
-  <div class="card">
-    <div class="chart" id="chart" role="img" aria-label="Bar chart of AUC lost when each predictor is removed"></div>
+<section>
+  <div class="eyebrow">Associations</div>
+  <h2>What raises and lowers the odds of profit</h2>
+  <div class="card" style="position:relative">
+    <div class="or" id="or" role="img" aria-label="Odds ratios for profit by film trait, log scale"></div>
+    <div class="ticks" aria-hidden="true"><div></div><div class="t" id="ticks"></div><div></div></div>
+    <div class="legend"><span><i style="background:var(--up)"></i>Higher odds of profit</span><span><i style="background:var(--down)"></i>Lower odds</span><span><i style="background:var(--na)"></i>Missing data, not a film trait</span></div>
     <div class="tip" id="tip"></div>
-    <p class="small" style="margin:14px 0 0">Likelihood-ratio tests (Holm-adjusted) agree: director history, rating, creative type, genre and distributor history are all significant at p &lt; 0.01. Source is not (p = 0.14).</p>
+    <p class="small" style="margin:12px 0 0">Each odds ratio is compared with its predictor's reference level: rating = R, source = original screenplay, genre = drama, creative type = contemporary fiction. Log scale. All p &lt; 0.10.</p>
   </div>
-  <p>A director's track record was the strongest single signal. Among the things known about the movie itself, rating, creative type and genre all mattered. Source material (book, original, remake…) did not help once the other predictors were in the model.</p>
+</section>
 
-  <h2>Takeaways</h2>
+<section>
+  <div class="eyebrow">So what for investors</div>
+  <h2>Out of every 100 pitches, the model's 47 picks are worth $380M more</h2>
+  <div class="grid2" style="align-items:center">
+    <div>
+      <div class="money">$380M</div>
+      <p>more per 100 pitches than 47 random picks (2025 dollars). That's about <strong>$8.1M more per film funded</strong>, however many pitches you see.</p>
+    </div>
+    <div class="card" style="margin:0">
+      <table>
+        <tbody>
+          <tr><td>+4.2 profitable films × $77.5M median profit</td><td><strong>$322M</strong></td></tr>
+          <tr><td>−4.2 losing films × $14.1M median loss avoided</td><td><strong>$58.5M</strong></td></tr>
+          <tr><td><strong>Extra value per 100 pitches</strong></td><td><strong>$380M</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Pitches seen</th><th>Films funded</th><th>Extra value vs. random picks</th></tr></thead>
+      <tbody>
+        <tr><td>10</td><td>≈ 5</td><td>$38M</td></tr>
+        <tr><td>100</td><td>≈ 47</td><td>$380M</td></tr>
+        <tr><td>1,000</td><td>≈ 469</td><td>$3.8B</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h2 style="margin-top:34px">What investors should do</h2>
   <ul>
-    <li>Tuning the cutoff for precision turned a model with mediocre overall accuracy into a useful filter: about 3 in 4 of the movies it picks are profitable.</li>
-    <li>How you split the data matters as much as which model you fit. Leakage and time drift can both make a model look better or worse than it really is.</li>
-    <li>Simpler and honest beats impressive and leaky.</li>
+    <li><strong>Fund pitches scoring 0.689 or higher</strong>, which is about 47% of them.</li>
+    <li><strong>Give rejected pitches a second look:</strong> about half of the winners are in there.</li>
+    <li><strong>Favor horror, adventure and action.</strong> Look harder at sci-fi and dramatizations.</li>
   </ul>
-  <p><a href="Capstone_four_models.R">Download the R script</a></p>
+</section>
+
 </main>
-<footer class="wrap footer">© Liam Ward · MA376 capstone with Ronan</footer>
+<footer class="wrap footer">© Liam Ward · MA376 final project with Ronan · Reference: Lash, M. T., &amp; Zhao, K. (2016). Early predictions of movie success: The who, what, and when of profitability. <em>Journal of Management Information Systems, 33</em>(3), 874–903.</footer>
 
 <script>
 (() => {
   const data = [
-    ["Director history", 0.0278, "2.2e-13"],
-    ["MPAA rating", 0.0170, "1.1e-5"],
-    ["Creative type", 0.0128, "6.8e-5"],
-    ["Genre", 0.0103, "0.00035"],
-    ["Distributor history", 0.0098, "0.0013"],
-    ["Source", -0.0078, "0.14"],
+    ["Horror", "genre", 2.63],
+    ["Not recorded", "MPAA rating", 2.52, true],
+    ["Adventure", "genre", 2.02],
+    ["Action", "genre", 1.41],
+    ["Budget, per +$100M", "", 1.23],
+    ["Book or short story", "source", 0.76],
+    ["Historical fiction", "creative type", 0.69],
+    ["Fantasy", "creative type", 0.69],
+    ["Dramatization", "creative type", 0.57],
+    ["Science fiction", "creative type", 0.53],
+    ["Not Rated", "MPAA rating", 0.48],
+    ["Not recorded", "creative type", 0.30, true],
   ];
-  const min = -0.01, max = 0.03, span = max - min;
-  const pct = v => (v - min) / span * 100;
-  const chart = document.getElementById("chart"), tip = document.getElementById("tip");
-  for (const [name, v, p] of data) {
+  const lo = Math.log(0.25), hi = Math.log(4);
+  const x = v => (Math.log(v) - lo) / (hi - lo) * 100;
+  const box = document.getElementById("or"), tip = document.getElementById("tip");
+  for (const [name, group, v, missing] of data) {
     const row = document.createElement("div");
-    row.className = "row"; row.tabIndex = 0;
-    const left = v >= 0 ? pct(0) : pct(v), width = Math.abs(pct(v) - pct(0));
-    row.innerHTML = `<span class="label">${name}</span><div class="track"><span class="zero" style="left:${pct(0)}%"></span><span class="bar ${v >= 0 ? "pos" : "neg"}" style="left:${left}%;width:${width}%"></span></div><span class="value">${v > 0 ? "+" : ""}${v.toFixed(3)}</span>`;
-    const show = e => {
-      tip.innerHTML = `<b>${name}</b><br>AUC ${v >= 0 ? "lost" : "gained"} when removed: ${Math.abs(v).toFixed(4)}<br>Adjusted p-value: ${p}`;
+    row.className = "or-row"; row.tabIndex = 0;
+    const up = v >= 1, left = up ? x(1) : x(v), w = Math.abs(x(v) - x(1));
+    const cls = missing ? "na" : up ? "up" : "down";
+    row.innerHTML = `<span class="name">${name}${group ? ` <small>(${group})</small>` : ""}</span><div class="or-track"><span class="or-axis" style="left:${x(1)}%"></span><span class="or-bar ${cls} ${up ? "up" : "down"}" style="left:${left}%;width:${w}%"></span></div><span class="val">${v.toFixed(2)}×</span>`;
+    const show = () => {
+      const pct = Math.round((v - 1) * 100);
+      tip.innerHTML = `<b>${name}${group ? " (" + group + ")" : ""}</b><br>Odds of profit ${v.toFixed(2)}× the reference (${pct > 0 ? "+" : ""}${pct}%)${missing ? "<br>Missing data, not a film trait" : ""}`;
       tip.style.display = "block";
-      const r = row.getBoundingClientRect(), c = chart.parentElement.getBoundingClientRect();
-      tip.style.left = Math.min(r.left - c.left + 160, c.width - 270) + "px";
+      const r = row.getBoundingClientRect(), c = box.parentElement.getBoundingClientRect();
+      tip.style.left = Math.max(8, Math.min(r.left - c.left + 160, c.width - 300)) + "px";
       tip.style.top = (r.bottom - c.top + 4) + "px";
     };
+    const hide = () => tip.style.display = "none";
     row.addEventListener("mouseenter", show); row.addEventListener("focus", show);
-    row.addEventListener("mouseleave", () => tip.style.display = "none");
-    row.addEventListener("blur", () => tip.style.display = "none");
-    chart.appendChild(row);
+    row.addEventListener("mouseleave", hide); row.addEventListener("blur", hide);
+    box.appendChild(row);
   }
+  const ticks = document.getElementById("ticks");
+  for (const t of [0.25, 0.5, 1, 2, 4]) ticks.insertAdjacentHTML("beforeend", `<span style="left:${x(t)}%">${t}×</span>`);
 })();
 </script>
 </body>
